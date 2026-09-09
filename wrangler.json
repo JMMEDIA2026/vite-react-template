@@ -7,6 +7,13 @@
 	"observability": {
 		"enabled": true
 	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "aurora-ai-chat-db",
+			"database_id": "459b9cf1-7915-448e-8d4a-01e73246deb2"
+		}
+	],
 	"upload_source_maps": true,
 	"assets": {
 		"directory": "./dist/client",

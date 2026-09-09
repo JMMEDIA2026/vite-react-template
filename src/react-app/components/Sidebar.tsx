@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import type { ModelInfo, ThemeMode } from "../types";
+import { Link } from "react-router-dom";
+import type { ModelInfo, ThemeMode, User } from "../types";
 import { getModelTheme } from "../lib/modelThemes";
 import ModelBadge from "./ModelBadge";
 
@@ -13,6 +14,8 @@ interface SidebarProps {
 	onNewChat: () => void;
 	isOpen: boolean;
 	onClose: () => void;
+	user: User | null;
+	onLogout: () => void;
 }
 
 const THEME_OPTIONS: { value: ThemeMode; label: string; icon: string }[] = [
@@ -31,6 +34,8 @@ export default function Sidebar({
 	onNewChat,
 	isOpen,
 	onClose,
+	user,
+	onLogout,
 }: SidebarProps) {
 	return (
 		<>
@@ -67,7 +72,11 @@ export default function Sidebar({
 						</div>
 					) : (
 						models.map((model) => {
-							const modelTheme = getModelTheme(model.id);
+							const modelTheme = getModelTheme(model.id, {
+								icon: model.icon,
+								gradientFrom: model.gradientFrom,
+								gradientTo: model.gradientTo,
+							});
 							const isActive = model.id === selectedModelId;
 							return (
 								<button
@@ -87,7 +96,12 @@ export default function Sidebar({
 										onClose();
 									}}
 								>
-									<ModelBadge modelId={model.id} />
+									<ModelBadge
+										modelId={model.id}
+										icon={model.icon}
+										gradientFrom={model.gradientFrom}
+										gradientTo={model.gradientTo}
+									/>
 									<span className="model-item-text">
 										<span className="model-item-label">{model.label ?? model.id}</span>
 										<span className="model-item-desc">{model.desc ?? model.description ?? ""}</span>
@@ -114,6 +128,28 @@ export default function Sidebar({
 							</button>
 						))}
 					</div>
+
+					{user && (
+						<div className="account-card">
+							<div className="account-info">
+								<span className="account-avatar">{user.username.slice(0, 1).toUpperCase()}</span>
+								<span className="account-text">
+									<span className="account-name">{user.username}</span>
+									<span className="account-role">{user.role === "admin" ? "관리자" : "일반 회원"}</span>
+								</span>
+							</div>
+							<div className="account-actions">
+								{user.role === "admin" && (
+									<Link to="/admin" className="account-action-button" onClick={onClose}>
+										관리자 페이지
+									</Link>
+								)}
+								<button type="button" className="account-action-button" onClick={onLogout}>
+									로그아웃
+								</button>
+							</div>
+						</div>
+					)}
 				</div>
 			</aside>
 		</>

@@ -1,82 +1,216 @@
 import { Hono } from "hono";
+import type { AppEnv } from "./auth";
+import { loadUser, requireAuth, requireAdmin, setSessionCookie, clearSessionCookie, SESSION_COOKIE } from "./auth";
+import { getCookie } from "hono/cookie";
+import { hashPassword, verifyPassword } from "./crypto";
+import {
+	getUserByUsername,
+	createUser,
+	createSession,
+	deleteSession,
+	listUsers,
+	updateUserRole,
+	deleteUser,
+	listModelOverrides,
+	upsertModelOverride,
+	deleteModelOverride,
+} from "./db";
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<AppEnv>();
 
 const UPSTREAM_BASE = "https://api.jmweb.website/api";
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
 
-const FALLBACK_MODELS = {
-	object: "list",
-	data: [
-		{
-			id: "auto",
-			object: "model",
-			created: 1704067200,
-			owned_by: "auto-web",
-			thinking: false,
-			label: "Auto",
-			desc: "가장 적합한 모델을 자동으로 선택합니다",
-			chainable: false,
-		},
-		{
-			id: "gemini-lite",
-			object: "model",
-			created: 1704067200,
-			owned_by: "gemini-web",
-			thinking: false,
-			label: "Gemini Flash-Lite",
-			desc: "빠르고 가벼운 Google 모델",
-			chainable: true,
-		},
-		{
-			id: "gemini-share",
-			object: "model",
-			created: 1704067200,
-			owned_by: "gemini-share",
-			thinking: false,
-			label: "Gemini Share",
-			desc: "Gemini 기반 공유 모델",
-			chainable: true,
-		},
-		{
-			id: "easemate",
-			object: "model",
-			created: 1704067200,
-			owned_by: "easemate-web",
-			thinking: false,
-			label: "EaseMate AI",
-			desc: "대체 AI 모델",
-			chainable: true,
-		},
-		{
-			id: "puru",
-			object: "model",
-			created: 1704067200,
-			owned_by: "puru-openai",
-			thinking: false,
-			label: "Puru",
-			desc: "무료로 제공되는 OpenAI 호환 모델",
-			chainable: true,
-		},
-	],
-	default: "auto",
-};
+const FALLBACK_MODELS = [
+	{
+		id: "auto",
+		label: "Auto",
+		desc: "가장 적합한 모델을 자동으로 선택합니다",
+		chainable: false,
+	},
+	{
+		id: "gemini-lite",
+		label: "Gemini Flash-Lite",
+		desc: "빠르고 가벼운 Google 모델",
+		chainable: true,
+	},
+	{
+		id: "gemini-share",
+		label: "Gemini Share",
+		desc: "Gemini 기반 공유 모델",
+		chainable: true,
+	},
+	{
+		id: "easemate",
+		label: "EaseMate AI",
+		desc: "대체 AI 모델",
+		chainable: true,
+	},
+	{
+		id: "puru",
+		label: "Puru",
+		desc: "무료로 제공되는 OpenAI 호환 모델",
+		chainable: true,
+	},
+];
 
-// 업스트림 모델 목록을 가져오되 실패 시 안전한 기본값으로 대체합니다.
-app.get("/api/models", async (c) => {
-	try {
-		const upstream = await fetch(`${UPSTREAM_BASE}/models`, {
-			headers: { Accept: "application/json" },
-		});
-		if (!upstream.ok) throw new Error(`upstream ${upstream.status}`);
-		const data = await upstream.json();
-		return c.json(data);
-	} catch {
-		return c.json(FALLBACK_MODELS);
+app.use("*", loadUser);
+
+// ---------- 인증 ----------
+
+app.post("/api/auth/signup", async (c) => {
+	const body = await c.req.json().catch(() => null);
+	const username = typeof body?.username === "string" ? body.username.trim() : "";
+	const password = typeof body?.password === "string" ? body.password : "";
+
+	if (!USERNAME_PATTERN.test(username)) {
+		return c.json({ error: "아이디는 영문/숫자/밑줄 3~20자여야 합니다." }, 400);
 	}
+	if (password.length < 6) {
+		return c.json({ error: "비밀번호는 최소 6자 이상이어야 합니다." }, 400);
+	}
+
+	const existing = await getUserByUsername(c.env.DB, username);
+	if (existing) {
+		return c.json({ error: "이미 사용 중인 아이디입니다." }, 409);
+	}
+
+	const passwordHash = await hashPassword(password);
+	const user = await createUser(c.env.DB, { username, passwordHash });
+	const session = await createSession(c.env.DB, user.id);
+	setSessionCookie(c, session.token, session.expiresAt);
+
+	return c.json({ user });
 });
 
-// 채팅 완성 요청을 그대로 중계합니다 (스트리밍 응답 포함).
-app.post("/api/chat", async (c) => {
+app.post("/api/auth/login", async (c) => {
+	const body = await c.req.json().catch(() => null);
+	const username = typeof body?.username === "string" ? body.username.trim() : "";
+	const password = typeof body?.password === "string" ? body.password : "";
+
+	const row = await getUserByUsername(c.env.DB, username);
+	if (!row || !(await verifyPassword(password, row.password_hash))) {
+		return c.json({ error: "아이디 또는 비밀번호가 올바르지 않습니다." }, 401);
+	}
+
+	const session = await createSession(c.env.DB, row.id);
+	setSessionCookie(c, session.token, session.expiresAt);
+
+	return c.json({ user: { id: row.id, username: row.username, role: row.role, createdAt: row.created_at } });
+});
+
+app.post("/api/auth/logout", async (c) => {
+	const token = getCookie(c, SESSION_COOKIE);
+	if (token) await deleteSession(c.env.DB, token);
+	clearSessionCookie(c);
+	return c.json({ ok: true });
+});
+
+app.get("/api/auth/me", async (c) => {
+	return c.json({ user: c.get("user") });
+});
+
+// ---------- 관리자: 사용자 관리 ----------
+
+app.get("/api/admin/users", requireAdmin, async (c) => {
+	const users = await listUsers(c.env.DB);
+	return c.json({ users });
+});
+
+app.patch("/api/admin/users/:id", requireAdmin, async (c) => {
+	const id = c.req.param("id");
+	const body = await c.req.json().catch(() => null);
+	const role = body?.role;
+	if (role !== "user" && role !== "admin") {
+		return c.json({ error: "role은 'user' 또는 'admin'이어야 합니다." }, 400);
+	}
+	const currentUser = c.get("user")!;
+	if (currentUser.id === id && role !== "admin") {
+		return c.json({ error: "본인의 관리자 권한은 해제할 수 없습니다." }, 400);
+	}
+	await updateUserRole(c.env.DB, id, role);
+	return c.json({ ok: true });
+});
+
+app.delete("/api/admin/users/:id", requireAdmin, async (c) => {
+	const id = c.req.param("id");
+	const currentUser = c.get("user")!;
+	if (currentUser.id === id) {
+		return c.json({ error: "본인 계정은 삭제할 수 없습니다." }, 400);
+	}
+	await deleteUser(c.env.DB, id);
+	return c.json({ ok: true });
+});
+
+// ---------- 관리자: 모델 관리 ----------
+
+app.get("/api/admin/models", requireAdmin, async (c) => {
+	const overrides = await listModelOverrides(c.env.DB);
+	return c.json({ overrides, upstreamDefaults: FALLBACK_MODELS });
+});
+
+app.put("/api/admin/models/:id", requireAdmin, async (c) => {
+	const id = c.req.param("id");
+	const body = await c.req.json().catch(() => null);
+	if (!body) return c.json({ error: "잘못된 요청입니다." }, 400);
+
+	await upsertModelOverride(c.env.DB, {
+		id,
+		label: body.label ?? null,
+		description: body.description ?? null,
+		icon: body.icon ?? null,
+		gradientFrom: body.gradientFrom ?? null,
+		gradientTo: body.gradientTo ?? null,
+		enabled: body.enabled !== false,
+		sortOrder: typeof body.sortOrder === "number" ? body.sortOrder : 0,
+	});
+	return c.json({ ok: true });
+});
+
+app.delete("/api/admin/models/:id", requireAdmin, async (c) => {
+	await deleteModelOverride(c.env.DB, c.req.param("id"));
+	return c.json({ ok: true });
+});
+
+// ---------- 공개: 모델 목록 (오버라이드 적용) ----------
+
+app.get("/api/models", async (c) => {
+	let upstreamModels = FALLBACK_MODELS;
+	try {
+		const upstream = await fetch(`${UPSTREAM_BASE}/models`, { headers: { Accept: "application/json" } });
+		if (upstream.ok) {
+			const data = (await upstream.json()) as { data?: typeof FALLBACK_MODELS };
+			if (Array.isArray(data.data) && data.data.length > 0) upstreamModels = data.data;
+		}
+	} catch {
+		// 업스트림 장애 시 폴백 목록 사용
+	}
+
+	const overrides = await listModelOverrides(c.env.DB).catch(() => []);
+	const overrideMap = new Map(overrides.map((o) => [o.id, o]));
+
+	const merged = upstreamModels.map((model, index) => {
+		const override = overrideMap.get(model.id);
+		return {
+			...model,
+			label: override?.label ?? model.label,
+			desc: override?.description ?? model.desc,
+			icon: override?.icon ?? undefined,
+			gradientFrom: override?.gradient_from ?? undefined,
+			gradientTo: override?.gradient_to ?? undefined,
+			enabled: override ? override.enabled !== 0 : true,
+			sortOrder: override?.sort_order ?? index,
+		};
+	});
+
+	const visible = merged.filter((m) => m.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
+
+	return c.json({ object: "list", data: visible, default: "auto" });
+});
+
+// ---------- 채팅 완성 (로그인 필요) ----------
+
+app.post("/api/chat", requireAuth, async (c) => {
 	const body = await c.req.json().catch(() => null);
 	if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
 		return c.json({ error: "messages 배열이 필요합니다." }, 400);

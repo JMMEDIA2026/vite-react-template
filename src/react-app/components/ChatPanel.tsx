@@ -16,7 +16,11 @@ interface ChatPanelProps {
 
 export default function ChatPanel({ model, messages, isStreaming, onSend, onStop, onOpenSidebar }: ChatPanelProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
-	const theme = getModelTheme(model.id);
+	const theme = getModelTheme(model.id, {
+		icon: model.icon,
+		gradientFrom: model.gradientFrom,
+		gradientTo: model.gradientTo,
+	});
 
 	useEffect(() => {
 		const el = scrollRef.current;
@@ -30,7 +34,7 @@ export default function ChatPanel({ model, messages, isStreaming, onSend, onStop
 				<button type="button" className="icon-button topbar-menu" onClick={onOpenSidebar} aria-label="메뉴 열기">
 					☰
 				</button>
-				<ModelBadge modelId={model.id} />
+				<ModelBadge modelId={model.id} icon={model.icon} gradientFrom={model.gradientFrom} gradientTo={model.gradientTo} />
 				<div className="topbar-title">
 					<p className="topbar-model-name">{model.label ?? model.id}</p>
 					<p className="topbar-model-desc">{model.desc ?? model.description ?? ""}</p>
