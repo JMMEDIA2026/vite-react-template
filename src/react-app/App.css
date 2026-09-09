@@ -135,7 +135,7 @@
 	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
-	margin: 14px 0 14px 14px;
+	margin: 14px 14px 14px 10px;
 	border-radius: 28px;
 	padding: 18px 16px;
 	overflow: hidden;
@@ -875,6 +875,24 @@
 	.message-column {
 		max-width: 88%;
 	}
+
+	.app-nav {
+		width: 60px;
+		margin: 8px 0 8px 8px;
+		padding: 14px 4px;
+	}
+
+	.app-nav-label {
+		display: none;
+	}
+
+	.tool-page {
+		padding: 8px 8px 8px 6px;
+	}
+
+	.tool-page-body {
+		padding: 16px;
+	}
 }
 
 /* ---------- 로딩 ---------- */
@@ -888,24 +906,96 @@
 	gap: 6px;
 }
 
-/* ---------- 계정 카드 (사이드바) ---------- */
+/* ---------- 앱 내비게이션 (아이콘 레일) ---------- */
 
-.account-card {
-	margin-top: 14px;
-	padding-top: 14px;
-	border-top: 1px solid var(--glass-border);
+.app-nav {
+	width: 84px;
+	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	align-items: center;
+	margin: 14px 0 14px 14px;
+	padding: 18px 10px;
+	border-radius: 28px;
+	z-index: 25;
 }
 
-.account-info {
+.app-nav-brand {
+	margin-bottom: 18px;
+}
+
+.app-nav-links {
 	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 100%;
+}
+
+.app-nav-link {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	padding: 10px 4px;
+	border-radius: 16px;
+	text-decoration: none;
+	color: var(--text-secondary);
+	transition:
+		background 0.18s ease,
+		color 0.18s ease;
+}
+
+.app-nav-link:hover {
+	background: rgba(127, 127, 127, 0.12);
+}
+
+.app-nav-link--active {
+	background: color-mix(in srgb, var(--accent) 16%, transparent);
+	color: var(--text-primary);
+}
+
+.app-nav-icon {
+	font-size: 1.2rem;
+}
+
+.app-nav-label {
+	font-size: 0.62rem;
+	font-weight: 600;
+}
+
+.app-nav-footer {
+	display: flex;
+	flex-direction: column;
 	align-items: center;
 	gap: 10px;
+	margin-top: auto;
+	width: 100%;
 }
 
-.account-avatar {
+.theme-switch--vertical {
+	flex-direction: column;
+}
+
+.app-nav-icon-button {
+	width: 36px;
+	height: 36px;
+	border-radius: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: none;
+	color: var(--text-secondary);
+	text-decoration: none;
+	cursor: pointer;
+	font-size: 1rem;
+}
+
+.app-nav-icon-button:hover {
+	background: rgba(127, 127, 127, 0.14);
+}
+
+.app-nav-avatar {
 	width: 34px;
 	height: 34px;
 	border-radius: 50%;
@@ -913,53 +1003,314 @@
 	align-items: center;
 	justify-content: center;
 	font-weight: 700;
-	font-size: 0.9rem;
+	font-size: 0.85rem;
 	color: white;
 	background: linear-gradient(135deg, var(--accent), #bf5af2);
 	flex-shrink: 0;
 }
 
-.account-text {
+.sidebar-header-title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+/* ---------- 다운로드 / 도구 페이지 ---------- */
+
+.tool-page {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
+	gap: 14px;
+	padding: 14px 14px 14px 10px;
 	min-width: 0;
+	height: 100%;
+	overflow-y: auto;
 }
 
-.account-name {
+.tool-page-header {
+	padding: 18px 22px;
+	border-radius: 22px;
+	flex-shrink: 0;
+}
+
+.tool-page-header h1 {
+	margin: 0 0 4px;
+	font-size: 1.2rem;
+	font-weight: 700;
+}
+
+.tool-page-header p {
+	margin: 0;
 	font-size: 0.86rem;
-	font-weight: 600;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.account-role {
-	font-size: 0.72rem;
 	color: var(--text-secondary);
 }
 
-.account-actions {
+.tool-page-body {
+	flex: 1;
+	border-radius: 24px;
+	padding: 22px;
+	overflow-y: auto;
 	display: flex;
-	gap: 6px;
+	flex-direction: column;
+	gap: 18px;
+	max-width: 760px;
+	margin: 0 auto;
+	width: 100%;
 }
 
-.account-action-button {
-	flex: 1;
-	text-align: center;
-	padding: 7px 8px;
-	border-radius: 10px;
+.platform-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.platform-tab {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 9px 14px;
+	border-radius: 14px;
 	border: 1px solid var(--glass-border);
-	background: rgba(127, 127, 127, 0.1);
-	color: var(--text-primary);
-	font-size: 0.74rem;
+	background: rgba(127, 127, 127, 0.08);
+	color: var(--text-secondary);
+	font-size: 0.84rem;
 	font-weight: 600;
 	cursor: pointer;
+	transition:
+		background 0.18s ease,
+		color 0.18s ease;
+}
+
+.platform-tab:hover {
+	background: rgba(127, 127, 127, 0.16);
+}
+
+.platform-tab--active {
+	background: var(--glass-bg-strong);
+	color: var(--text-primary);
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.tool-inline-form {
+	display: flex;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.tool-inline-form input {
+	flex: 1;
+	min-width: 200px;
+	padding: 11px 14px;
+	border-radius: 14px;
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
+	color: var(--text-primary);
+	font-size: 0.9rem;
+	outline: none;
+}
+
+.tool-inline-form input:focus {
+	border-color: var(--accent);
+}
+
+.tool-select {
+	padding: 11px 12px;
+	border-radius: 14px;
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
+	color: var(--text-primary);
+	font-size: 0.86rem;
+}
+
+.download-audio-toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 0.82rem;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+
+.download-result {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding-top: 14px;
+	border-top: 1px solid var(--glass-border);
+}
+
+.download-result-header {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+
+.download-thumb {
+	width: 96px;
+	height: 64px;
+	border-radius: 12px;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.download-avatar {
+	width: 52px;
+	height: 52px;
+	border-radius: 50%;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.download-result-title {
+	margin: 0;
+	font-weight: 700;
+	font-size: 0.94rem;
+}
+
+.download-result-meta {
+	margin: 4px 0 0;
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+}
+
+.download-result-note {
+	margin: 0;
+	font-size: 0.78rem;
+	color: var(--text-tertiary);
+}
+
+.download-preview-video,
+.download-preview-image {
+	width: 100%;
+	max-height: 360px;
+	border-radius: 16px;
+	object-fit: contain;
+	background: rgba(0, 0, 0, 0.06);
+}
+
+.download-preview-audio {
+	width: 100%;
+}
+
+.download-link-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 10px;
+}
+
+.download-link-item {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 12px 14px;
+	border-radius: 14px;
+	border: 1px solid var(--glass-border);
+	background: rgba(127, 127, 127, 0.06);
 	text-decoration: none;
+	color: var(--text-primary);
 	transition: background 0.18s ease;
 }
 
-.account-action-button:hover {
-	background: rgba(127, 127, 127, 0.2);
+.download-link-item:hover {
+	background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.download-link-quality {
+	font-weight: 700;
+	font-size: 0.86rem;
+}
+
+.download-link-meta {
+	font-size: 0.74rem;
+	color: var(--text-secondary);
+}
+
+.tool-job-form {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.tool-job-description {
+	margin: 0;
+	font-size: 0.84rem;
+	color: var(--text-secondary);
+	line-height: 1.5;
+}
+
+.tool-result-image-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	align-items: flex-start;
+	padding-top: 6px;
+	border-top: 1px solid var(--glass-border);
+}
+
+.tool-result-image {
+	max-width: 100%;
+	max-height: 420px;
+	border-radius: 16px;
+}
+
+.search-result-list {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.search-result-item {
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--glass-border);
+}
+
+.search-result-title {
+	font-size: 0.92rem;
+	font-weight: 700;
+	color: var(--accent);
+	text-decoration: none;
+}
+
+.search-result-title:hover {
+	text-decoration: underline;
+}
+
+.search-result-url {
+	margin: 2px 0;
+	font-size: 0.74rem;
+	color: var(--text-tertiary);
+}
+
+.search-result-snippet {
+	margin: 0;
+	font-size: 0.84rem;
+	color: var(--text-secondary);
+	line-height: 1.5;
+}
+
+.chess-result {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 16px 20px;
+	border-radius: 16px;
+	background: rgba(127, 127, 127, 0.08);
+}
+
+.chess-result-label {
+	font-size: 0.8rem;
+	color: var(--text-secondary);
+}
+
+.chess-result-move {
+	font-size: 1.4rem;
+	font-weight: 800;
+	font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+	color: var(--accent);
 }
 
 /* ---------- 인증 페이지 (로그인/회원가입) ---------- */

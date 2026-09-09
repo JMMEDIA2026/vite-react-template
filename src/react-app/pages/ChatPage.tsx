@@ -1,28 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Sidebar from "../components/Sidebar";
 import ChatPanel from "../components/ChatPanel";
 import AnnouncementBanner from "../components/AnnouncementBanner";
+import AppNav from "../components/AppNav";
 import { useModels } from "../hooks/useModels";
 import { useChat } from "../hooks/useChat";
 import { useConversations } from "../hooks/useConversations";
-import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../hooks/useTheme";
 import { useSiteSettings } from "../context/SiteSettingsContext";
-import type { ThemeMode } from "../types";
-
-const THEME_STORAGE_KEY = "aurora-theme";
-
-function readStoredTheme(): ThemeMode {
-	if (typeof window === "undefined") return "system";
-	const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-	return stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
-}
 
 export default function ChatPage() {
-	const { user, logout } = useAuth();
 	const { settings } = useSiteSettings();
 	const { models, defaultModelId, isLoading: modelsLoading } = useModels();
 	const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
-	const [theme, setTheme] = useState<ThemeMode>(readStoredTheme);
+	const [theme, setTheme] = useTheme();
 	const [isSidebarOpen, setSidebarOpen] = useState(false);
 	const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
 	const { messages, isStreaming, sendMessage, stop, clear, loadMessages } = useChat();
@@ -35,13 +26,6 @@ export default function ChatPage() {
 		touchConversation,
 		setConversationTitleLocal,
 	} = useConversations();
-
-	useEffect(() => {
-		const root = document.documentElement;
-		if (theme === "system") root.removeAttribute("data-theme");
-		else root.setAttribute("data-theme", theme);
-		window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-	}, [theme]);
 
 	// 모델 목록이 도착하기 전에는 기본값을, 이후에는 사용자가 고른 모델(있다면)을 사용합니다.
 	const effectiveModelId =
@@ -81,18 +65,16 @@ export default function ChatPage() {
 
 	return (
 		<div className="app-shell">
+			<AppNav theme={theme} onThemeChange={setTheme} />
+
 			<Sidebar
 				models={models}
 				loading={modelsLoading}
 				selectedModelId={effectiveModelId}
 				onSelectModel={setSelectedModelId}
-				theme={theme}
-				onThemeChange={setTheme}
 				onNewChat={handleNewChat}
 				isOpen={isSidebarOpen}
 				onClose={() => setSidebarOpen(false)}
-				user={user}
-				onLogout={logout}
 				conversations={conversations}
 				conversationsLoading={conversationsLoading}
 				activeConversationId={activeConversationId}
@@ -102,8 +84,6 @@ export default function ChatPage() {
 					deleteConversation(id);
 					if (id === activeConversationId) handleNewChat();
 				}}
-				siteName={settings.siteName}
-				siteTagline={settings.tagline}
 			/>
 
 			<ChatPanel
