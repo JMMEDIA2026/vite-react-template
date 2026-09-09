@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import type { ModelInfo, ThemeMode, User } from "../types";
+import type { Conversation, ModelInfo, ThemeMode, User } from "../types";
 import { getModelTheme } from "../lib/modelThemes";
 import ModelBadge from "./ModelBadge";
+import ConversationItem from "./ConversationItem";
 
 interface SidebarProps {
 	models: ModelInfo[];
@@ -16,6 +17,14 @@ interface SidebarProps {
 	onClose: () => void;
 	user: User | null;
 	onLogout: () => void;
+	conversations: Conversation[];
+	conversationsLoading: boolean;
+	activeConversationId: string | null;
+	onSelectConversation: (id: string) => void;
+	onRenameConversation: (id: string, title: string) => void;
+	onDeleteConversation: (id: string) => void;
+	siteName: string;
+	siteTagline: string;
 }
 
 const THEME_OPTIONS: { value: ThemeMode; label: string; icon: string }[] = [
@@ -36,6 +45,14 @@ export default function Sidebar({
 	onClose,
 	user,
 	onLogout,
+	conversations,
+	conversationsLoading,
+	activeConversationId,
+	onSelectConversation,
+	onRenameConversation,
+	onDeleteConversation,
+	siteName,
+	siteTagline,
 }: SidebarProps) {
 	return (
 		<>
@@ -49,8 +66,8 @@ export default function Sidebar({
 					<div className="brand">
 						<span className="brand-mark">◎</span>
 						<div>
-							<p className="brand-title">Aurora</p>
-							<p className="brand-subtitle">AI 채팅</p>
+							<p className="brand-title">{siteName}</p>
+							<p className="brand-subtitle">{siteTagline}</p>
 						</div>
 					</div>
 					<button type="button" className="icon-button sidebar-close" onClick={onClose} aria-label="사이드바 닫기">
@@ -62,16 +79,44 @@ export default function Sidebar({
 					<span>＋</span> 새 대화
 				</button>
 
-				<div className="sidebar-section-label">모델 선택</div>
-				<div className="model-list">
-					{loading && models.length === 0 ? (
-						<div className="model-list-loading">
-							<span className="loading-dot" />
-							<span className="loading-dot" />
-							<span className="loading-dot" />
-						</div>
-					) : (
-						models.map((model) => {
+				<div className="sidebar-scroll">
+					<div className="sidebar-section-label">대화 목록</div>
+					<div className="conversation-list">
+						{conversationsLoading && conversations.length === 0 ? (
+							<div className="model-list-loading">
+								<span className="loading-dot" />
+								<span className="loading-dot" />
+								<span className="loading-dot" />
+							</div>
+						) : conversations.length === 0 ? (
+							<p className="conversation-list-empty">아직 대화가 없어요. 메시지를 보내 시작해보세요.</p>
+						) : (
+							conversations.map((conversation) => (
+								<ConversationItem
+									key={conversation.id}
+									conversation={conversation}
+									isActive={conversation.id === activeConversationId}
+									onSelect={() => {
+										onSelectConversation(conversation.id);
+										onClose();
+									}}
+									onRename={(title) => onRenameConversation(conversation.id, title)}
+									onDelete={() => onDeleteConversation(conversation.id)}
+								/>
+							))
+						)}
+					</div>
+
+					<div className="sidebar-section-label">모델 선택</div>
+					<div className="model-list">
+						{loading && models.length === 0 ? (
+							<div className="model-list-loading">
+								<span className="loading-dot" />
+								<span className="loading-dot" />
+								<span className="loading-dot" />
+							</div>
+						) : (
+							models.map((model) => {
 							const modelTheme = getModelTheme(model.id, {
 								icon: model.icon,
 								gradientFrom: model.gradientFrom,
@@ -111,6 +156,7 @@ export default function Sidebar({
 							);
 						})
 					)}
+					</div>
 				</div>
 
 				<div className="sidebar-footer">

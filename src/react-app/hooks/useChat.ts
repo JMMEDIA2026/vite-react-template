@@ -12,6 +12,15 @@ interface StreamChunk {
 	choices?: { delta?: StreamDelta; finish_reason?: string | null }[];
 }
 
+interface StoredMessage {
+	id: string;
+	role: "user" | "assistant";
+	content: string;
+	reasoning: string | null;
+	modelId: string | null;
+	createdAt: number;
+}
+
 function splitSSEBuffer(buffer: string): { events: string[]; rest: string } {
 	const parts = buffer.split("\n\n");
 	const rest = parts.pop() ?? "";
@@ -21,6 +30,19 @@ function splitSSEBuffer(buffer: string): { events: string[]; rest: string } {
 function createId(): string {
 	if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
 	return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function persistMessage(
+	conversationId: string,
+	payload: { role: "user" | "assistant"; content: string; reasoning?: string; modelId?: string },
+) {
+	fetch(`/api/conversations/${conversationId}/messages`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	}).catch(() => {
+		// 저장 실패는 조용히 무시 (화면에는 이미 표시된 상태 유지)
+	});
 }
 
 export function useChat() {
@@ -37,8 +59,32 @@ export function useChat() {
 		setMessages([]);
 	}, []);
 
+	const loadMessages = useCallback(async (conversationId: string) => {
+		abortRef.current?.abort();
+		try {
+			const res = await fetch(`/api/conversations/${conversationId}`);
+			if (!res.ok) {
+				setMessages([]);
+				return;
+			}
+			const data = (await res.json()) as { messages: StoredMessage[] };
+			setMessages(
+				data.messages.map((m) => ({
+					id: m.id,
+					role: m.role,
+					content: m.content,
+					reasoning: m.reasoning ?? undefined,
+					modelId: m.modelId ?? undefined,
+					createdAt: m.createdAt,
+				})),
+			);
+		} catch {
+			setMessages([]);
+		}
+	}, []);
+
 	const sendMessage = useCallback(
-		async (text: string, model: ModelInfo) => {
+		async (text: string, model: ModelInfo, conversationId: string) => {
 			const trimmed = text.trim();
 			if (!trimmed || isStreaming) return;
 
@@ -66,9 +112,15 @@ export function useChat() {
 				return [...history, assistantMessage];
 			});
 
+			persistMessage(conversationId, { role: "user", content: trimmed });
+
 			setIsStreaming(true);
 			const controller = new AbortController();
 			abortRef.current = controller;
+
+			let finalContent = "";
+			let finalReasoning = "";
+			let resolvedModelId = model.id;
 
 			try {
 				const res = await fetch("/api/chat", {
@@ -89,7 +141,6 @@ export function useChat() {
 				const reader = res.body.getReader();
 				const decoder = new TextDecoder();
 				let buffer = "";
-				let resolvedModelId = model.id;
 
 				while (true) {
 					const { done, value } = await reader.read();
@@ -116,6 +167,9 @@ export function useChat() {
 						const delta = chunk.choices?.[0]?.delta;
 						if (!delta) continue;
 
+						finalContent += delta.content ?? "";
+						finalReasoning += delta.reasoning_content ?? "";
+
 						setMessages((prev) =>
 							prev.map((m) =>
 								m.id === assistantId
@@ -134,6 +188,15 @@ export function useChat() {
 				setMessages((prev) =>
 					prev.map((m) => (m.id === assistantId ? { ...m, pending: false, modelId: resolvedModelId } : m)),
 				);
+
+				if (finalContent) {
+					persistMessage(conversationId, {
+						role: "assistant",
+						content: finalContent,
+						reasoning: finalReasoning || undefined,
+						modelId: resolvedModelId,
+					});
+				}
 			} catch (err) {
 				const aborted = err instanceof DOMException && err.name === "AbortError";
 				setMessages((prev) =>
@@ -148,6 +211,14 @@ export function useChat() {
 						};
 					}),
 				);
+				if (aborted && finalContent) {
+					persistMessage(conversationId, {
+						role: "assistant",
+						content: finalContent,
+						reasoning: finalReasoning || undefined,
+						modelId: resolvedModelId,
+					});
+				}
 			} finally {
 				setIsStreaming(false);
 				abortRef.current = null;
@@ -156,5 +227,5 @@ export function useChat() {
 		[isStreaming],
 	);
 
-	return { messages, isStreaming, sendMessage, stop, clear };
+	return { messages, isStreaming, sendMessage, stop, clear, loadMessages, setMessages };
 }

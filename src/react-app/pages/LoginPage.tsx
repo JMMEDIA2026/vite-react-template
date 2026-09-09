@@ -2,9 +2,11 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useSiteSettings } from "../context/SiteSettingsContext";
 
 export default function LoginPage() {
 	const { user, login } = useAuth();
+	const { settings } = useSiteSettings();
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [username, setUsername] = useState("");
@@ -37,8 +39,8 @@ export default function LoginPage() {
 				<div className="auth-brand">
 					<span className="brand-mark">◎</span>
 					<div>
-						<p className="brand-title">Aurora</p>
-						<p className="brand-subtitle">AI 채팅</p>
+						<p className="brand-title">{settings.siteName}</p>
+						<p className="brand-subtitle">{settings.tagline}</p>
 					</div>
 				</div>
 

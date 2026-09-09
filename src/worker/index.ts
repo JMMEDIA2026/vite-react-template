@@ -14,6 +14,16 @@ import {
 	listModelOverrides,
 	upsertModelOverride,
 	deleteModelOverride,
+	createConversation,
+	listConversations,
+	getConversation,
+	listMessages,
+	renameConversation,
+	deleteConversation,
+	addMessage,
+	getSiteSettings,
+	updateSiteSettings,
+	getAdminStats,
 } from "./db";
 
 const app = new Hono<AppEnv>();
@@ -170,6 +180,137 @@ app.put("/api/admin/models/:id", requireAdmin, async (c) => {
 app.delete("/api/admin/models/:id", requireAdmin, async (c) => {
 	await deleteModelOverride(c.env.DB, c.req.param("id"));
 	return c.json({ ok: true });
+});
+
+// ---------- 관리자: 대시보드 통계 ----------
+
+app.get("/api/admin/stats", requireAdmin, async (c) => {
+	const stats = await getAdminStats(c.env.DB);
+	return c.json(stats);
+});
+
+// ---------- 관리자: 사이트 설정 ----------
+
+app.put("/api/admin/settings", requireAdmin, async (c) => {
+	const body = await c.req.json().catch(() => null);
+	if (!body) return c.json({ error: "잘못된 요청입니다." }, 400);
+	await updateSiteSettings(c.env.DB, {
+		siteName: typeof body.siteName === "string" ? body.siteName : undefined,
+		tagline: typeof body.tagline === "string" ? body.tagline : undefined,
+		announcement: body.announcement === null ? null : typeof body.announcement === "string" ? body.announcement : undefined,
+		accentColor: typeof body.accentColor === "string" ? body.accentColor : undefined,
+	});
+	return c.json({ ok: true });
+});
+
+// ---------- 공개: 사이트 설정 ----------
+
+app.get("/api/settings", async (c) => {
+	const settings = await getSiteSettings(c.env.DB);
+	return c.json({
+		siteName: settings.site_name,
+		tagline: settings.site_tagline,
+		announcement: settings.announcement,
+		accentColor: settings.accent_color,
+	});
+});
+
+// ---------- 대화 기록 ----------
+
+app.get("/api/conversations", requireAuth, async (c) => {
+	const conversations = await listConversations(c.env.DB, c.get("user")!.id);
+	return c.json({
+		conversations: conversations.map((row) => ({
+			id: row.id,
+			title: row.title,
+			modelId: row.model_id,
+			createdAt: row.created_at,
+			updatedAt: row.updated_at,
+		})),
+	});
+});
+
+app.post("/api/conversations", requireAuth, async (c) => {
+	const body = await c.req.json().catch(() => ({}) as Record<string, unknown>);
+	const modelId = typeof body.modelId === "string" ? body.modelId : null;
+	const conversation = await createConversation(c.env.DB, { userId: c.get("user")!.id, modelId });
+	return c.json({
+		conversation: {
+			id: conversation.id,
+			title: conversation.title,
+			modelId: conversation.model_id,
+			createdAt: conversation.created_at,
+			updatedAt: conversation.updated_at,
+		},
+	});
+});
+
+app.get("/api/conversations/:id", requireAuth, async (c) => {
+	const conversation = await getConversation(c.env.DB, c.req.param("id"), c.get("user")!.id);
+	if (!conversation) return c.json({ error: "대화를 찾을 수 없습니다." }, 404);
+	const messages = await listMessages(c.env.DB, conversation.id);
+	return c.json({
+		conversation: {
+			id: conversation.id,
+			title: conversation.title,
+			modelId: conversation.model_id,
+			createdAt: conversation.created_at,
+			updatedAt: conversation.updated_at,
+		},
+		messages: messages.map((m) => ({
+			id: m.id,
+			role: m.role,
+			content: m.content,
+			reasoning: m.reasoning,
+			modelId: m.model_id,
+			createdAt: m.created_at,
+		})),
+	});
+});
+
+app.patch("/api/conversations/:id", requireAuth, async (c) => {
+	const conversation = await getConversation(c.env.DB, c.req.param("id"), c.get("user")!.id);
+	if (!conversation) return c.json({ error: "대화를 찾을 수 없습니다." }, 404);
+	const body = await c.req.json().catch(() => null);
+	const title = typeof body?.title === "string" ? body.title.trim() : "";
+	if (!title) return c.json({ error: "제목을 입력해주세요." }, 400);
+	await renameConversation(c.env.DB, conversation.id, title);
+	return c.json({ ok: true });
+});
+
+app.delete("/api/conversations/:id", requireAuth, async (c) => {
+	const conversation = await getConversation(c.env.DB, c.req.param("id"), c.get("user")!.id);
+	if (!conversation) return c.json({ error: "대화를 찾을 수 없습니다." }, 404);
+	await deleteConversation(c.env.DB, conversation.id);
+	return c.json({ ok: true });
+});
+
+app.post("/api/conversations/:id/messages", requireAuth, async (c) => {
+	const conversation = await getConversation(c.env.DB, c.req.param("id"), c.get("user")!.id);
+	if (!conversation) return c.json({ error: "대화를 찾을 수 없습니다." }, 404);
+	const body = await c.req.json().catch(() => null);
+	const role = body?.role;
+	const content = typeof body?.content === "string" ? body.content : "";
+	if ((role !== "user" && role !== "assistant") || !content) {
+		return c.json({ error: "role과 content가 필요합니다." }, 400);
+	}
+	const message = await addMessage(c.env.DB, {
+		conversationId: conversation.id,
+		role,
+		content,
+		reasoning: typeof body?.reasoning === "string" ? body.reasoning : null,
+		modelId: typeof body?.modelId === "string" ? body.modelId : null,
+	});
+	return c.json({
+		message: {
+			id: message.id,
+			role: message.role,
+			content: message.content,
+			reasoning: message.reasoning,
+			modelId: message.model_id,
+			createdAt: message.created_at,
+		},
+	});
 });
 
 // ---------- 공개: 모델 목록 (오버라이드 적용) ----------

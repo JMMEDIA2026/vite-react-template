@@ -51,3 +51,26 @@ export interface ModelOverride {
 	updated_at: number;
 }
 
+export interface Conversation {
+	id: string;
+	title: string;
+	modelId: string | null;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface SiteSettings {
+	siteName: string;
+	tagline: string;
+	announcement: string | null;
+	accentColor: string;
+}
+
+export interface AdminStats {
+	totalUsers: number;
+	totalConversations: number;
+	totalMessages: number;
+	messagesByDay: { date: string; count: number }[];
+	modelUsage: { modelId: string; count: number }[];
+}
+

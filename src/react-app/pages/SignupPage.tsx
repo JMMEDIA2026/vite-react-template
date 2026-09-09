@@ -2,11 +2,13 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useSiteSettings } from "../context/SiteSettingsContext";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
 
 export default function SignupPage() {
 	const { user, signup } = useAuth();
+	const { settings } = useSiteSettings();
 	const navigate = useNavigate();
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
@@ -50,8 +52,8 @@ export default function SignupPage() {
 				<div className="auth-brand">
 					<span className="brand-mark">◎</span>
 					<div>
-						<p className="brand-title">Aurora</p>
-						<p className="brand-subtitle">AI 채팅</p>
+						<p className="brand-title">{settings.siteName}</p>
+						<p className="brand-subtitle">{settings.tagline}</p>
 					</div>
 				</div>
 

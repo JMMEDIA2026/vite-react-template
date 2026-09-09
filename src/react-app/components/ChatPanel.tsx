@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import type { ChatMessage, ModelInfo } from "../types";
 import { getModelTheme } from "../lib/modelThemes";
 import ModelBadge from "./ModelBadge";
@@ -12,9 +13,10 @@ interface ChatPanelProps {
 	onSend: (text: string) => void;
 	onStop: () => void;
 	onOpenSidebar: () => void;
+	banner?: ReactNode;
 }
 
-export default function ChatPanel({ model, messages, isStreaming, onSend, onStop, onOpenSidebar }: ChatPanelProps) {
+export default function ChatPanel({ model, messages, isStreaming, onSend, onStop, onOpenSidebar, banner }: ChatPanelProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const theme = getModelTheme(model.id, {
 		icon: model.icon,
@@ -30,6 +32,7 @@ export default function ChatPanel({ model, messages, isStreaming, onSend, onStop
 
 	return (
 		<main className="chat-panel">
+			{banner}
 			<header className="chat-topbar glass-panel">
 				<button type="button" className="icon-button topbar-menu" onClick={onOpenSidebar} aria-label="메뉴 열기">
 					☰
