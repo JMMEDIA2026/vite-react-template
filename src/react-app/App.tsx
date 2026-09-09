@@ -4,6 +4,8 @@ import { SiteSettingsProvider } from "./context/SiteSettingsContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RootLayout from "./components/RootLayout";
 import ChatPage from "./pages/ChatPage";
+import DownloadPage from "./pages/DownloadPage";
+import ToolsPage from "./pages/ToolsPage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import AdminPage from "./pages/AdminPage";
@@ -31,6 +33,22 @@ function App() {
 								element={
 									<ProtectedRoute>
 										<ChatPage />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path="/download"
+								element={
+									<ProtectedRoute>
+										<DownloadPage />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path="/tools"
+								element={
+									<ProtectedRoute>
+										<ToolsPage />
 									</ProtectedRoute>
 								}
 							/>

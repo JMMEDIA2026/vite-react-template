@@ -385,4 +385,121 @@ app.post("/api/chat", requireAuth, async (c) => {
 	});
 });
 
+// ---------- 다운로드 / 도구 (로그인 필요) ----------
+
+const TOOLS_BASE = "https://nexta-api.vercel.app/api";
+
+async function proxyToolsGet(c: import("hono").Context<AppEnv>, upstreamPath: string) {
+	let upstream: Response;
+	try {
+		upstream = await fetch(`${TOOLS_BASE}${upstreamPath}`, { headers: { Accept: "application/json" } });
+	} catch {
+		return c.json({ success: false, error: "외부 서비스에 연결하지 못했습니다." }, 502);
+	}
+	const data = await upstream.json().catch(() => null);
+	if (!upstream.ok || !data) {
+		return c.json({ success: false, error: (data as { error?: string } | null)?.error ?? "요청이 실패했습니다." }, 502);
+	}
+	return c.json(data);
+}
+
+async function proxyToolsStream(c: import("hono").Context<AppEnv>, upstreamPath: string, body: unknown) {
+	let upstream: Response;
+	try {
+		upstream = await fetch(`${TOOLS_BASE}${upstreamPath}`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(body),
+		});
+	} catch {
+		return c.json({ success: false, error: "외부 서비스에 연결하지 못했습니다." }, 502);
+	}
+	const headers = new Headers();
+	headers.set("Content-Type", upstream.headers.get("content-type") ?? "text/event-stream");
+	headers.set("Cache-Control", "no-cache");
+	return new Response(upstream.body, { status: upstream.status, headers });
+}
+
+app.get("/api/tools/download/youtube", requireAuth, async (c) => {
+	const url = c.req.query("url");
+	if (!url) return c.json({ success: false, error: "url이 필요합니다." }, 400);
+	const qs = new URLSearchParams({ url });
+	const type = c.req.query("type");
+	const quality = c.req.query("quality");
+	if (type) qs.set("type", type);
+	if (quality) qs.set("quality", quality);
+	return proxyToolsGet(c, `/downloader/youtube?${qs.toString()}`);
+});
+
+app.get("/api/tools/download/tiktok", requireAuth, async (c) => {
+	const url = c.req.query("url");
+	if (!url) return c.json({ success: false, error: "url이 필요합니다." }, 400);
+	return proxyToolsGet(c, `/downloader/tiktok?url=${encodeURIComponent(url)}`);
+});
+
+app.get("/api/tools/download/instagram", requireAuth, async (c) => {
+	const url = c.req.query("url");
+	if (!url) return c.json({ success: false, error: "url이 필요합니다." }, 400);
+	return proxyToolsGet(c, `/downloader/instagram?url=${encodeURIComponent(url)}`);
+});
+
+app.get("/api/tools/download/soundcloud", requireAuth, async (c) => {
+	const url = c.req.query("url");
+	if (!url) return c.json({ success: false, error: "url이 필요합니다." }, 400);
+	return proxyToolsGet(c, `/downloader/soundcloud?url=${encodeURIComponent(url)}`);
+});
+
+app.get("/api/tools/search", requireAuth, async (c) => {
+	const q = c.req.query("q");
+	if (!q) return c.json({ success: false, error: "검색어가 필요합니다." }, 400);
+	const engine = c.req.query("engine") === "yahoo" ? "yahoo" : "duckduckgo";
+	return proxyToolsGet(c, `/search/${engine}?q=${encodeURIComponent(q)}&limit=8`);
+});
+
+app.get("/api/tools/chess", requireAuth, async (c) => {
+	const pgn = c.req.query("pgn");
+	if (!pgn) return c.json({ success: false, error: "pgn이 필요합니다." }, 400);
+	return proxyToolsGet(c, `/chess/maia?pgn=${encodeURIComponent(pgn)}`);
+});
+
+app.post("/api/tools/image/remove-background", requireAuth, async (c) => {
+	const body = await c.req.json().catch(() => null);
+	if (typeof body?.imageUrl !== "string" || !body.imageUrl) {
+		return c.json({ success: false, error: "imageUrl이 필요합니다." }, 400);
+	}
+	return proxyToolsStream(c, "/tools-image/remove-background", { file: body.imageUrl });
+});
+
+app.post("/api/tools/image/upscale", requireAuth, async (c) => {
+	const body = await c.req.json().catch(() => null);
+	if (typeof body?.imageUrl !== "string" || !body.imageUrl) {
+		return c.json({ success: false, error: "imageUrl이 필요합니다." }, 400);
+	}
+	return proxyToolsStream(c, "/tools-image/upscaler", { file: body.imageUrl, scale: body.scale ?? 2 });
+});
+
+app.post("/api/tools/image/html-to-image", requireAuth, async (c) => {
+	const body = await c.req.json().catch(() => null);
+	if (typeof body?.url !== "string" || !body.url) {
+		return c.json({ success: false, error: "url이 필요합니다." }, 400);
+	}
+	return proxyToolsStream(c, "/tools-image/html-to-image", {
+		file: body.url,
+		view_width: body.viewWidth ?? 1920,
+		to_format: body.format ?? "jpg",
+	});
+});
+
+app.post("/api/tools/image/text-to-image", requireAuth, async (c) => {
+	const body = await c.req.json().catch(() => null);
+	if (typeof body?.prompt !== "string" || !body.prompt) {
+		return c.json({ success: false, error: "prompt가 필요합니다." }, 400);
+	}
+	return proxyToolsStream(c, "/text2image", {
+		prompt: body.prompt,
+		size: body.size ?? "1:1",
+		num_images: body.numImages ?? 1,
+	});
+});
+
 export default app;
