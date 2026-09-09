@@ -14,9 +14,21 @@ interface ChatPanelProps {
 	onStop: () => void;
 	onOpenSidebar: () => void;
 	banner?: ReactNode;
+	agentMode?: boolean;
+	onToggleAgentMode?: () => void;
 }
 
-export default function ChatPanel({ model, messages, isStreaming, onSend, onStop, onOpenSidebar, banner }: ChatPanelProps) {
+export default function ChatPanel({
+	model,
+	messages,
+	isStreaming,
+	onSend,
+	onStop,
+	onOpenSidebar,
+	banner,
+	agentMode,
+	onToggleAgentMode,
+}: ChatPanelProps) {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const theme = getModelTheme(model.id, {
 		icon: model.icon,
@@ -40,8 +52,20 @@ export default function ChatPanel({ model, messages, isStreaming, onSend, onStop
 				<ModelBadge modelId={model.id} icon={model.icon} gradientFrom={model.gradientFrom} gradientTo={model.gradientTo} />
 				<div className="topbar-title">
 					<p className="topbar-model-name">{model.label ?? model.id}</p>
-					<p className="topbar-model-desc">{model.desc ?? model.description ?? ""}</p>
+					<p className="topbar-model-desc">
+						{agentMode ? "🌐 웹 에이전트 모드 · 실시간 검색 가능" : (model.desc ?? model.description ?? "")}
+					</p>
 				</div>
+				{onToggleAgentMode && (
+					<button
+						type="button"
+						className={`agent-toggle ${agentMode ? "agent-toggle--on" : ""}`}
+						onClick={onToggleAgentMode}
+						title="웹 검색·크롤링 도구를 사용하는 에이전트 모드"
+					>
+						🌐 <span>웹 에이전트</span>
+					</button>
+				)}
 				<span className="topbar-status" style={{ background: theme.accent }} aria-hidden="true" />
 			</header>
 
@@ -52,7 +76,11 @@ export default function ChatPanel({ model, messages, isStreaming, onSend, onStop
 							{theme.icon}
 						</div>
 						<h2>{model.label ?? model.id}와(과) 대화를 시작해보세요</h2>
-						<p>{model.desc ?? model.description ?? "무엇이든 물어보세요."}</p>
+						<p>
+							{agentMode
+								? "웹 에이전트 모드가 켜져 있어요. 최신 정보가 필요한 질문도 검색해서 답해드려요."
+								: (model.desc ?? model.description ?? "무엇이든 물어보세요.")}
+						</p>
 					</div>
 				) : (
 					<div className="message-list">

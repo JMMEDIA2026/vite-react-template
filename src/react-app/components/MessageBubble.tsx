@@ -7,10 +7,28 @@ interface MessageBubbleProps {
 	message: ChatMessage;
 }
 
+const TOOL_LABELS: Record<string, string> = {
+	search_web: "🔍 웹 검색",
+	crawl_web: "🌐 페이지 읽기",
+	search_docs: "📚 문서 검색",
+	endpoint_info: "📄 API 정보 조회",
+};
+
+function describeToolCall(name: string, args: unknown): string {
+	const label = TOOL_LABELS[name] ?? `🛠️ ${name}`;
+	if (args && typeof args === "object") {
+		const record = args as Record<string, unknown>;
+		const detail = record.query ?? record.url ?? record.path;
+		if (typeof detail === "string" && detail) return `${label}: ${detail}`;
+	}
+	return label;
+}
+
 export default function MessageBubble({ message }: MessageBubbleProps) {
 	const [showReasoning, setShowReasoning] = useState(false);
 	const isUser = message.role === "user";
 	const hasReasoning = Boolean(message.reasoning && message.reasoning.trim().length > 0);
+	const toolCalls = message.toolCalls ?? [];
 
 	return (
 		<div className={`message-row ${isUser ? "message-row--user" : "message-row--assistant"}`}>
@@ -21,6 +39,16 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
 						{message.modelLabel ?? message.modelId ?? "AI"}
 						{message.pending && <span className="typing-indicator" aria-hidden="true" />}
 					</span>
+				)}
+
+				{toolCalls.length > 0 && (
+					<ul className="tool-call-list">
+						{toolCalls.map((tool) => (
+							<li key={tool.id} className="tool-call-chip">
+								{describeToolCall(tool.name, tool.args)}
+							</li>
+						))}
+					</ul>
 				)}
 
 				{hasReasoning && (

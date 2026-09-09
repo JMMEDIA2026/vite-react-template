@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { ChatMessage, ModelInfo } from "../types";
+import type { ChatMessage, ModelInfo, ToolCallInfo } from "../types";
 
 interface StreamDelta {
 	role?: string;
@@ -10,6 +10,14 @@ interface StreamDelta {
 interface StreamChunk {
 	model?: string;
 	choices?: { delta?: StreamDelta; finish_reason?: string | null }[];
+}
+
+interface AgentEvent {
+	type: "text" | "tools_done" | "done" | "error";
+	content?: string;
+	model?: string;
+	error?: string;
+	tools?: { id: string; name: string; args: unknown }[];
 }
 
 interface StoredMessage {
@@ -25,6 +33,12 @@ function splitSSEBuffer(buffer: string): { events: string[]; rest: string } {
 	const parts = buffer.split("\n\n");
 	const rest = parts.pop() ?? "";
 	return { events: parts, rest };
+}
+
+function splitNDJSONBuffer(buffer: string): { lines: string[]; rest: string } {
+	const parts = buffer.split("\n");
+	const rest = parts.pop() ?? "";
+	return { lines: parts, rest };
 }
 
 function createId(): string {
@@ -84,7 +98,7 @@ export function useChat() {
 	}, []);
 
 	const sendMessage = useCallback(
-		async (text: string, model: ModelInfo, conversationId: string) => {
+		async (text: string, model: ModelInfo, conversationId: string, agentMode = false) => {
 			const trimmed = text.trim();
 			if (!trimmed || isStreaming) return;
 
@@ -123,7 +137,7 @@ export function useChat() {
 			let resolvedModelId = model.id;
 
 			try {
-				const res = await fetch("/api/chat", {
+				const res = await fetch(agentMode ? "/api/chat/agent" : "/api/chat", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
@@ -142,46 +156,95 @@ export function useChat() {
 				const decoder = new TextDecoder();
 				let buffer = "";
 
-				while (true) {
-					const { done, value } = await reader.read();
-					if (done) break;
-					buffer += decoder.decode(value, { stream: true });
+				if (agentMode) {
+					while (true) {
+						const { done, value } = await reader.read();
+						if (done) break;
+						buffer += decoder.decode(value, { stream: true });
 
-					const { events, rest } = splitSSEBuffer(buffer);
-					buffer = rest;
+						const { lines, rest } = splitNDJSONBuffer(buffer);
+						buffer = rest;
 
-					for (const rawEvent of events) {
-						const line = rawEvent.trim();
-						if (!line.startsWith("data:")) continue;
-						const payload = line.slice(5).trim();
-						if (!payload || payload === "[DONE]") continue;
+						for (const rawLine of lines) {
+							const line = rawLine.trim();
+							if (!line) continue;
 
-						let chunk: StreamChunk;
-						try {
-							chunk = JSON.parse(payload);
-						} catch {
-							continue;
+							let evt: AgentEvent;
+							try {
+								evt = JSON.parse(line);
+							} catch {
+								continue;
+							}
+
+							if (evt.type === "error") {
+								throw new Error(evt.error ?? "에이전트 응답을 가져오지 못했습니다.");
+							}
+
+							if (evt.type === "tools_done" && Array.isArray(evt.tools)) {
+								const newCalls: ToolCallInfo[] = evt.tools.map((t) => ({ id: t.id, name: t.name, args: t.args }));
+								setMessages((prev) =>
+									prev.map((m) =>
+										m.id === assistantId ? { ...m, toolCalls: [...(m.toolCalls ?? []), ...newCalls] } : m,
+									),
+								);
+								continue;
+							}
+
+							if (evt.type === "text") {
+								finalContent += evt.content ?? "";
+								setMessages((prev) =>
+									prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + (evt.content ?? "") } : m)),
+								);
+								continue;
+							}
+
+							if (evt.type === "done") {
+								if (evt.model) resolvedModelId = evt.model;
+							}
 						}
+					}
+				} else {
+					while (true) {
+						const { done, value } = await reader.read();
+						if (done) break;
+						buffer += decoder.decode(value, { stream: true });
 
-						if (chunk.model) resolvedModelId = chunk.model;
-						const delta = chunk.choices?.[0]?.delta;
-						if (!delta) continue;
+						const { events, rest } = splitSSEBuffer(buffer);
+						buffer = rest;
 
-						finalContent += delta.content ?? "";
-						finalReasoning += delta.reasoning_content ?? "";
+						for (const rawEvent of events) {
+							const line = rawEvent.trim();
+							if (!line.startsWith("data:")) continue;
+							const payload = line.slice(5).trim();
+							if (!payload || payload === "[DONE]") continue;
 
-						setMessages((prev) =>
-							prev.map((m) =>
-								m.id === assistantId
-									? {
-											...m,
-											content: m.content + (delta.content ?? ""),
-											reasoning: (m.reasoning ?? "") + (delta.reasoning_content ?? ""),
-											modelId: resolvedModelId,
-										}
-									: m,
-							),
-						);
+							let chunk: StreamChunk;
+							try {
+								chunk = JSON.parse(payload);
+							} catch {
+								continue;
+							}
+
+							if (chunk.model) resolvedModelId = chunk.model;
+							const delta = chunk.choices?.[0]?.delta;
+							if (!delta) continue;
+
+							finalContent += delta.content ?? "";
+							finalReasoning += delta.reasoning_content ?? "";
+
+							setMessages((prev) =>
+								prev.map((m) =>
+									m.id === assistantId
+										? {
+												...m,
+												content: m.content + (delta.content ?? ""),
+												reasoning: (m.reasoning ?? "") + (delta.reasoning_content ?? ""),
+												modelId: resolvedModelId,
+											}
+										: m,
+								),
+							);
+						}
 					}
 				}
 
