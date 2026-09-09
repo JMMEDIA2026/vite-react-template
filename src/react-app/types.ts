@@ -1,5 +1,11 @@
 export type ChatRole = "system" | "user" | "assistant";
 
+export interface ToolCallInfo {
+	id: string;
+	name: string;
+	args: unknown;
+}
+
 export interface ChatMessage {
 	id: string;
 	role: ChatRole;
@@ -10,6 +16,7 @@ export interface ChatMessage {
 	createdAt: number;
 	pending?: boolean;
 	error?: boolean;
+	toolCalls?: ToolCallInfo[];
 }
 
 export interface ModelInfo {

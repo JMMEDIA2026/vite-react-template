@@ -385,6 +385,34 @@ app.post("/api/chat", requireAuth, async (c) => {
 	});
 });
 
+// ---------- 웹 에이전트 채팅 (검색/크롤링 도구 사용, 로그인 필요) ----------
+
+const AGENT_BASE = "https://puruboy-api.vercel.app/api";
+
+app.post("/api/chat/agent", requireAuth, async (c) => {
+	const body = await c.req.json().catch(() => null);
+	if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
+		return c.json({ error: "messages 배열이 필요합니다." }, 400);
+	}
+
+	let upstream: Response;
+	try {
+		upstream = await fetch(`${AGENT_BASE}/puru-ai`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Accept: "*/*" },
+			body: JSON.stringify({ model: typeof body.model === "string" ? body.model : "auto", messages: body.messages }),
+		});
+	} catch {
+		return c.json({ error: "AI 에이전트 서버에 연결하지 못했습니다. 잠시 후 다시 시도해주세요." }, 502);
+	}
+
+	const headers = new Headers();
+	headers.set("Content-Type", upstream.headers.get("content-type") ?? "application/x-ndjson");
+	headers.set("Cache-Control", "no-cache");
+
+	return new Response(upstream.body, { status: upstream.status, headers });
+});
+
 // ---------- 다운로드 / 도구 (로그인 필요) ----------
 
 const TOOLS_BASE = "https://nexta-api.vercel.app/api";

@@ -13,6 +13,7 @@ export default function ChatPage() {
 	const { settings } = useSiteSettings();
 	const { models, defaultModelId, isLoading: modelsLoading } = useModels();
 	const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+	const [agentMode, setAgentMode] = useState(false);
 	const [theme, setTheme] = useTheme();
 	const [isSidebarOpen, setSidebarOpen] = useState(false);
 	const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export default function ChatPage() {
 		} else {
 			touchConversation(conversationId);
 		}
-		await sendMessage(text, selectedModel, conversationId);
+		await sendMessage(text, selectedModel, conversationId, agentMode);
 	};
 
 	return (
@@ -94,6 +95,8 @@ export default function ChatPage() {
 				onStop={stop}
 				onOpenSidebar={() => setSidebarOpen(true)}
 				banner={<AnnouncementBanner text={settings.announcement} />}
+				agentMode={agentMode}
+				onToggleAgentMode={() => setAgentMode((v) => !v)}
 			/>
 		</div>
 	);
