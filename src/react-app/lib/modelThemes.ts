@@ -74,13 +74,28 @@ function hashString(input: string): number {
 	return Math.abs(hash);
 }
 
-export function getModelTheme(modelId: string): ModelTheme {
-	const known = KNOWN_THEMES[modelId];
-	if (known) return known;
+export interface ModelThemeOverride {
+	icon?: string;
+	gradientFrom?: string;
+	gradientTo?: string;
+}
 
-	const palette = FALLBACK_PALETTE[hashString(modelId) % FALLBACK_PALETTE.length];
+export function getModelTheme(modelId: string, override?: ModelThemeOverride): ModelTheme {
+	const base =
+		KNOWN_THEMES[modelId] ??
+		(() => {
+			const palette = FALLBACK_PALETTE[hashString(modelId) % FALLBACK_PALETTE.length];
+			return { ...palette, icon: modelId.slice(0, 1).toUpperCase() || "?" };
+		})();
+
+	if (!override || (!override.icon && !override.gradientFrom && !override.gradientTo)) return base;
+
+	const gradientFrom = override.gradientFrom ?? base.accent;
+	const gradientTo = override.gradientTo ?? base.accent;
 	return {
-		...palette,
-		icon: modelId.slice(0, 1).toUpperCase() || "?",
+		icon: override.icon ?? base.icon,
+		accent: gradientFrom,
+		gradient: `linear-gradient(135deg, ${gradientFrom}, ${gradientTo})`,
+		glow: `${gradientFrom}73`,
 	};
 }
